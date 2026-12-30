@@ -1,343 +1,418 @@
-import { useState, useEffect } from 'react'
-import { Link } from 'react-router-dom'
-import './App.css'
+import { useEffect, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
+import {
+  Link,
+  Navigate,
+  NavLink,
+  Route,
+  Routes,
+  useLocation,
+} from 'react-router-dom'
+import {
+  Bot,
+  ChevronDown,
+  CircleUser,
+  FileText,
+  History,
+  Image as ImageIcon,
+  Languages,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  MessageSquare,
+  Mic,
+  Moon,
+  Settings,
+  Shield,
+  Star,
+  Sun,
+  X,
+} from 'lucide-react'
+import { LoadingBlock } from './components/ui'
+import { useAuth } from './context/AuthContext'
+import { useTheme } from './context/ThemeContext'
+import AdminPage from './pages/AdminPage'
+import AssistantPage from './pages/AssistantPage'
+import AuthPage from './pages/AuthPage'
+import DashboardPage from './pages/DashboardPage'
+import DocumentsPage from './pages/DocumentsPage'
+import FavoritesPage from './pages/FavoritesPage'
+import FeedbackPage from './pages/FeedbackPage'
+import HistoryPage from './pages/HistoryPage'
+import ImagePage from './pages/ImagePage'
+import LandingPage from './pages/LandingPage'
+import SettingsPage from './pages/SettingsPage'
+import TranslatePage from './pages/TranslatePage'
+import VoicePage from './pages/VoicePage'
+import type { User } from './types'
 
-// Inline SVG icons (no external icon library dependency)
-const InfoIcon = () => (
-  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <circle cx="12" cy="12" r="10" />
-    <path d="m9 12-2 2 4 4" />
-  </svg>
-)
+const PRIMARY_LINKS = [
+  { to: '/translate', label: 'Translate', icon: Languages },
+  { to: '/voice', label: 'Voice', icon: Mic },
+  { to: '/image', label: 'Image', icon: ImageIcon },
+  { to: '/documents', label: 'Documents', icon: FileText },
+  { to: '/assistant', label: 'Assistant', icon: Bot },
+]
 
-const TranslationWorkspace = () => {
-  const [sourceLang, setSourceLang] = useState('auto')
-  const [targetLang, setTargetLang] = useState('en')
-  const [text, setText] = useState('')
-  const [translated, setTranslated] = useState<string>('')
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const [quota, setQuota] = useState({ used: 0, limit: 150, remaining: 150 })
+const ACCOUNT_LINKS = [
+  { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { to: '/history', label: 'History', icon: History },
+  { to: '/favorites', label: 'Favorites', icon: Star },
+  { to: '/settings', label: 'Settings', icon: Settings },
+]
 
-  const handleTranslate = async () => {
-    if (!text.trim()) {
-      setError('Please enter text to translate')
-      return
-    }
-    setLoading(true)
-    setError(null)
-    try {
-      const hasToken = typeof window !== 'undefined' && window.localStorage.getItem('token')
-      const response = await fetch('/api/v1/translations', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(hasToken ? { Authorization: `Bearer ${window.localStorage.getItem('token')}` } : {}),
-        },
-        body: JSON.stringify({
-          text,
-          source_language: sourceLang,
-          target_language: targetLang,
-        }),
-      })
+function initials(user: User): string {
+  const names = user.name.trim().split(/\s+/)
+  return names
+    .slice(0, 2)
+    .map((part) => part.charAt(0).toUpperCase())
+    .join('')
+}
 
-      if (!response.ok) {
-        const errorData = await response.json()
-        setError(errorData.error?.message || 'Translation failed')
-        return
+function SiteHeader() {
+  const { user, logout } = useAuth()
+  const { resolvedTheme, toggleTheme } = useTheme()
+  const location = useLocation()
+  const [mobileOpen, setMobileOpen] = useState(false)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const menuRef = useRef<HTMLDivElement | null>(null)
+
+  useEffect(() => {
+    setMobileOpen(false)
+    setMenuOpen(false)
+  }, [location.pathname])
+
+  useEffect(() => {
+    if (!menuOpen) return
+    const onPointerDown = (event: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
+        setMenuOpen(false)
       }
-
-      const data = await response.json()
-      setTranslated(data.data?.translation?.translated_text || '')
-      setQuota(data.data?.quota || { used: 0, limit: 150, remaining: 150 })
-      setError(null)
-    } catch (err) {
-      setError('Network error or AI provider not configured')
-    } finally {
-      setLoading(false)
     }
-  }
-
-  const copyToClipboard = async (txt: string) => {
-    try {
-      await navigator.clipboard.writeText(txt)
-    } catch {
-      const textarea = document.createElement('textarea')
-      textarea.value = txt
-      textarea.select()
-      document.body.appendChild(textarea)
-      document.execCommand('copy')
-      document.body.removeChild(textarea)
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMenuOpen(false)
     }
-  }
+    document.addEventListener('mousedown', onPointerDown)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown)
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [menuOpen])
 
-  // Determine button label based on loading state
-  const translateButtonLabel = loading ? (
-    <span className="align-middle inline-block mr-2">
-      <svg className="h-4 w-4 animate-spin" viewBox="0 0 24 24">
-        <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
-      Translating...
-    </span>
-  ) : (
-    <span>Translate</span>
-  )
+  const linkClass = ({ isActive }: { isActive: boolean }) =>
+    `nav-link ${isActive ? 'active' : ''}`
 
   return (
-    <section className="p-6">
-      <h2 className="mb-4 text-xl font-bold">Text Translation</h2>
+    <header className="site-header">
+      <div className="container header-inner">
+        <Link to="/" className="brand" aria-label="LinguaAI home">
+          <span className="brand-mark">
+            <Languages size={18} />
+          </span>
+          <span className="brand-text">LinguaAI</span>
+        </Link>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
-        <div>
-          <label className="block text-sm font-medium mb-2">Source Language</label>
-          <select
-            className="w-full rounded border px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary"
-            onChange={(e) => setSourceLang(e.target.value)}
+        <nav className="nav-links" aria-label="Main navigation">
+          {PRIMARY_LINKS.map((link) => {
+            const Icon = link.icon
+            return (
+              <NavLink key={link.to} to={link.to} className={linkClass}>
+                <Icon size={15} /> {link.label}
+              </NavLink>
+            )
+          })}
+        </nav>
+
+        <div className="header-actions">
+          <button
+            type="button"
+            className="icon-btn"
+            onClick={toggleTheme}
+            aria-label={`Switch to ${resolvedTheme === 'dark' ? 'light' : 'dark'} theme`}
+            title={`Switch to ${resolvedTheme === 'dark' ? 'light' : 'dark'} theme`}
           >
-            <option value="auto">Auto-detect</option>
-            <option value="en">English</option>
-            <option value="km">Khmer</option>
-            <option value="fr">French</option>
-            <option value="de">German</option>
-            <option value="es">Spanish</option>
-            <option value="zh-CN">Chinese (Simplified)</option>
-            <option value="ja">Japanese</option>
-            <option value="ko">Korean</option>
-          </select>
-        </div>
-        <div>
-          <label className="block text-sm font-medium mb-2">Target Language</label>
-          <select
-            className="w-full rounded border px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary"
-            onChange={(e) => setTargetLang(e.target.value)}
+            {resolvedTheme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}
+          </button>
+
+          {user ? (
+            <div className="user-menu" ref={menuRef}>
+              <button
+                type="button"
+                className="user-trigger"
+                onClick={() => setMenuOpen((open) => !open)}
+                aria-haspopup="menu"
+                aria-expanded={menuOpen}
+              >
+                {user.avatar_url ? (
+                  <img src={user.avatar_url} alt="" className="avatar avatar-img" />
+                ) : (
+                  <span className="avatar">{initials(user) || <CircleUser size={16} />}</span>
+                )}
+                <span className="user-name">{user.name.split(' ')[0]}</span>
+                <ChevronDown size={14} />
+              </button>
+              {menuOpen && (
+                <div className="dropdown-menu" role="menu">
+                  <div className="dropdown-head">
+                    <strong>{user.name}</strong>
+                    <span className="muted small">{user.email}</span>
+                  </div>
+                  {ACCOUNT_LINKS.map((link) => {
+                    const Icon = link.icon
+                    return (
+                      <Link key={link.to} to={link.to} className="dropdown-item" role="menuitem">
+                        <Icon size={15} /> {link.label}
+                      </Link>
+                    )
+                  })}
+                  {user.is_admin && (
+                    <Link to="/admin" className="dropdown-item" role="menuitem">
+                      <Shield size={15} /> Admin panel
+                    </Link>
+                  )}
+                  <div className="dropdown-divider" />
+                  <button
+                    type="button"
+                    className="dropdown-item dropdown-danger"
+                    role="menuitem"
+                    onClick={() => {
+                      setMenuOpen(false)
+                      void logout()
+                    }}
+                  >
+                    <LogOut size={15} /> Sign out
+                  </button>
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="auth-links">
+              <Link to="/auth" className="btn btn-ghost btn-sm">
+                Sign in
+              </Link>
+              <Link to="/auth" className="btn btn-primary btn-sm">
+                Get started
+              </Link>
+            </div>
+          )}
+
+          <button
+            type="button"
+            className="icon-btn nav-toggle"
+            onClick={() => setMobileOpen((open) => !open)}
+            aria-label={mobileOpen ? 'Close menu' : 'Open menu'}
+            aria-expanded={mobileOpen}
           >
-            <option value="en">English</option>
-            <option value="km">Khmer</option>
-            <option value="fr">French</option>
-            <option value="de">German</option>
-            <option value="es">Spanish</option>
-            <option value="zh-CN">Chinese (Simplified)</option>
-            <option value="ja">Japanese</option>
-            <option value="ko">Korean</option>
-          </select>
+            {mobileOpen ? <X size={20} /> : <Menu size={20} />}
+          </button>
         </div>
       </div>
 
-      <div className="mb-4">
-        <label className="block text-sm font-medium mb-2">Enter text to translate</label>
-        <textarea
-          className="w-full rounded border px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary min-h-[120px] resize-y"
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          placeholder="Type or paste text here..."
-          disabled={loading}
-        ></textarea>
-        {error && <p className="mt-2 text-red-600 text-sm">{error}</p>}
-      </div>
-
-      <div className="flex gap-3">
-        <button
-          onClick={handleTranslate}
-          className="flex-1 flex py-3 rounded border transition-colors"
-          disabled={loading || !text.trim()}
-        >
-          {translateButtonLabel}
-        </button>
-        <button
-          onClick={() => copyToClipboard(translated || '')}
-          className="flex-1 py-3 rounded border transition-colors opacity-50 cursor-not-allowed disabled:opacity-100"
-          disabled={!translated}
-        >
-          Copy
-        </button>
-      </div>
-
-      {translated && (
-        <div className="mt-6 p-4 rounded bg-muted">
-          <h3 className="font-medium mb-2">Translation Result</h3>
-          <p className="whitespace-pre-wrap">{translated}</p>
-          <p className="text-xs text-muted-ctr mt-2">
-            Detected: {sourceLang} &rarr; Target: {targetLang}
-          </p>
+      {mobileOpen && (
+        <div className="mobile-nav">
+          <div className="container mobile-nav-inner">
+            <span className="mobile-nav-label">Tools</span>
+            {PRIMARY_LINKS.map((link) => {
+              const Icon = link.icon
+              return (
+                <NavLink key={link.to} to={link.to} className={linkClass}>
+                  <Icon size={16} /> {link.label}
+                </NavLink>
+              )
+            })}
+            {user && (
+              <>
+                <span className="mobile-nav-label">Account</span>
+                {ACCOUNT_LINKS.map((link) => {
+                  const Icon = link.icon
+                  return (
+                    <NavLink key={link.to} to={link.to} className={linkClass}>
+                      <Icon size={16} /> {link.label}
+                    </NavLink>
+                  )
+                })}
+                {user.is_admin && (
+                  <NavLink to="/admin" className={linkClass}>
+                    <Shield size={16} /> Admin panel
+                  </NavLink>
+                )}
+                <button
+                  type="button"
+                  className="nav-link nav-logout"
+                  onClick={() => {
+                    setMobileOpen(false)
+                    void logout()
+                  }}
+                >
+                  <LogOut size={16} /> Sign out
+                </button>
+              </>
+            )}
+            {!user && (
+              <NavLink to="/auth" className={linkClass}>
+                <CircleUser size={16} /> Sign in
+              </NavLink>
+            )}
+          </div>
         </div>
       )}
-
-      <div className="mt-6 text-sm text-muted-ctr">
-        {quota.used !== undefined && <div>Used: {quota.used}/{quota.limit} &bull; Remaining: {quota.remaining}</div>}
-      </div>
-    </section>
+    </header>
   )
 }
 
-const FeaturesSection = () => (
-  <section className="py-12">
-    <div className="max-w-6xl mx-auto px-6">
-      <h2 className="text-3xl font-bold mb-8">Platform Features</h2>
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        <div className="group rounded-xl border p-6 hover:border-primary transition-colors">
-          <div className="w-12 h-12 rounded-xl flex items-center justify-center group-hover:bg-primary/10 transition-colors mb-4">
-            <svg viewBox="0 0 24 24" className="w-6 h-6 text-primary"><path d="M12 2L2 7l10 5 10-5-10-5z"/></svg>
-          </div>
-          <h3 className="font-semibold mb-2">Text Translation</h3>
-          <p className="text-muted-max group-hover:text-primary transition-colors">
-            Translate text between 100+ languages with AI-powered accuracy.
-          </p>
-        </div>
-        <div className="group rounded-xl border p-6 hover:border-primary transition-colors">
-          <div className="w-12 h-12 rounded-xl flex items-center justify-center group-hover:bg-primary/10 transition-colors mb-4">
-            <svg viewBox="0 0 24 24" className="w-6 h-6"><path d="M21 15v2a2 2 0 01-2 2H5a2 2 0 01-2-2v-2M21 3a2 2 0 00-2-2H5a2 2 0 00-2 2v2M10 7a2 2 0 012 2h2a2 2 0 012-2h-2m0 4a2 2 0 012 2h-2a2 2 0 100-4h2m-5-5a2 2 0 002 2h2a2 2 0 002-2h-2m5 5a2 2 0 01-2 2h-2a2 2 0 110-4h2a2 2 0 012 2z"/></svg>
-          </div>
-          <h3 className="font-semibold mb-2">Image Translation</h3>
-          <p className="text-muted-max group-hover:text-primary transition-colors">
-            Upload images with text and translate them using OCR and AI.
-          </p>
-        </div>
-        <div className="group rounded-xl border p-6 hover:border-primary transition-colors">
-          <div className="w-12 h-12 rounded-xl flex items-center justify-center group-hover:bg-primary/10 transition-colors mb-4">
-            <svg viewBox="0 0 24 24" className="w-6 h-6"><path d="M12 2L2 7l10 5 10-5-10-5z"/></svg>
-          </div>
-          <h3 className="font-semibold mb-2">Voice Translation</h3>
-          <p className="text-muted-max group-hover:text-primary transition-colors">
-            Real-time speech translation with microphone input.
-          </p>
-        </div>
-        <div className="group rounded-xl border p-6 hover:border-primary transition-colors">
-          <div className="w-12 h-12 rounded-xl flex items-center justify-center group-hover:bg-primary/10 transition-colors mb-4">
-            <svg viewBox="0 0 24 24" className="w-6 h-6"><path d="M14 2H6a2 2 0 00-2 2v20a2 2 0 002 2h12a2 2 0 002-2V4c0-1.1-.9-2-2-2zm-4 16H8v2h8v-2zM7 3H5c-1 0-2 1-2 2v20c0 1 1 2 2 2h14c1 0 2-1 2-2V7c0-1-1-2-2-2h-2zm2 20H5V7h14v18z"/></svg>
-          </div>
-          <h3 className="font-semibold mb-2">Document Translation</h3>
-          <p className="text-muted-max group-hover:text-primary transition-colors">
-            PDF, DOCX, PPTX and TXT document translation preserving formatting.
-          </p>
-        </div>
-        <div className="group rounded-xl border p-6 hover:border-primary transition-colors">
-          <div className="w-12 h-12 rounded-xl flex items-center justify-center group-hover:bg-primary/10 transition-colors mb-4">
-            <svg viewBox="0 0 24 24" className="w-6 h-6 text-primary"><path d="M8 16.5L12 8l4 4-4 4H8zM4 4h16c1.1 0 2 .9 2 2v2c0 1.1-.9 2-2 2H6c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/></svg>
-          </div>
-          <h3 className="font-semibold mb-2">AI Assistant</h3>
-          <p className="text-muted-max group-hover:text-primary transition-colors">
-            Get help with translations, explain words, rephrase, and grammar advice.
-          </p>
-        </div>
-        <div className="group rounded-xl border p-6 hover:border-primary transition-colors">
-          <div className="w-12 h-12 rounded-xl flex items-center justify-center group-hover:bg-primary/10 transition-colors mb-4">
-            <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
-          </div>
-          <h3 className="font-semibold mb-2">History</h3>
-          <p className="text-muted-max group-hover:text-primary transition-colors">
-            Save and manage your translation history across devices.
-          </p>
-        </div>
-      </div>
-    </div>
-  </section>
-)
-
-const HeroSection = () => (
-  <section className="hero-section">
-    <div className="hero-content">
-      <h1 className="hero-title">Break Language Barriers with AI</h1>
-      <p className="hero-desc">
-        Premium translation platform powered by artificial intelligence.
-        Translate text, images, documents, and voice in over 100 languages.
-      </p>
-      <div className="hero-buttons">
-        <Link to="/translate" className="btn-primary">
-          Start Translating
-        </Link>
-        <Link to="/features" className="btn-secondary">
-          Explore Features
-        </Link>
-      </div>
-    </div>
-    <div className="hero-visual">
-      <div className="hero-shape">
-        <svg viewBox="0 0 24 24" className="w-64 h-64 opacity-20">
-          <path d="M12 2L2 7l10 5 10-5-10-5z" />
-          <path d="M2 17l10 5 10-5" />
-          <path d="M2 12l10 5 10-5" />
-        </svg>
-      </div>
-    </div>
-  </section>
-)
-
-const AboutSection = () => (
-  <section className="py-12">
-    <div className="max-w-6xl mx-auto px-6">
-      <h2 className="text-3xl font-bold mb-8">About LinguaAI</h2>
-      <p className="text-lg text-muted-max max-w-2xl">
-        We break language barriers using artificial intelligence. Our platform supports
-        over 100 languages for text, image, document, and voice translation.
-      </p>
-    </div>
-  </section>
-)
-
-export default function App() {
-  const [quota, setQuota] = useState({ used: 0, limit: 150, remaining: 150 })
-
-  // Initialize translation state on mount
-  useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const savedQuota = localStorage.getItem('lingua_quota')
-      if (savedQuota) {
-        setQuota(JSON.parse(savedQuota))
-      }
-    }
-  }, [])
-
-  // Save quota on state change
-  useEffect(() => {
-    if (typeof window !== 'undefined') {
-      localStorage.setItem('lingua_quota', JSON.stringify(quota))
-    }
-  }, [quota])
-
+function SiteFooter() {
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      <header className="navbar">
-        <div className="navbar-left">
-          <Link to="/" className="navbar-logo">
-            <span className="icon"><InfoIcon /></span>LinguaAI
+    <footer className="site-footer">
+      <div className="container footer-inner">
+        <div className="footer-brand">
+          <span className="brand-mark">
+            <Languages size={16} />
+          </span>
+          <div>
+            <strong>LinguaAI</strong>
+            <p className="muted small">Translation, speech and AI assistance in one workspace.</p>
+          </div>
+        </div>
+        <div className="footer-links">
+          <Link to="/translate">Translate</Link>
+          <Link to="/voice">Voice</Link>
+          <Link to="/documents">Documents</Link>
+          <Link to="/assistant">Assistant</Link>
+          <Link to="/feedback">
+            <MessageSquare size={13} /> Feedback
           </Link>
         </div>
-        <ul className="navbar-links">
-          <li><Link to="/">Home</Link></li>
-          <li><Link to="/translate">Translate</Link></li>
-          <li><Link to="/features">Features</Link></li>
-          <li><Link to="/about">About</Link></li>
-        </ul>
-        <div className="navbar-actions">
-          {typeof window !== 'undefined' && window.localStorage.getItem('token') ? (
-            <button className="navbar-btn navbar-profile">Profile</button>
-          ) : (
-            <Link to="/auth" className="navbar-btn">Login</Link>
-          )}
-        </div>
-      </header>
+      </div>
+    </footer>
+  )
+}
 
-      <main className="min-h-screen">
-        <HeroSection />
-        <TranslationWorkspace />
-        <FeaturesSection />
-        <AboutSection />
+function RequireAuth({ children }: { children: ReactNode }) {
+  const { user, loading } = useAuth()
+  const location = useLocation()
+
+  if (loading) {
+    return (
+      <div className="container page">
+        <LoadingBlock label="Checking your session…" />
+      </div>
+    )
+  }
+
+  if (!user) {
+    const from = `${location.pathname}${location.search}`
+    return <Navigate to="/auth" replace state={{ from }} />
+  }
+
+  return <>{children}</>
+}
+
+function RequireAdmin({ children }: { children: ReactNode }) {
+  const { user, loading } = useAuth()
+
+  if (loading) {
+    return (
+      <div className="container page">
+        <LoadingBlock label="Checking permissions…" />
+      </div>
+    )
+  }
+
+  if (!user) {
+    return <Navigate to="/auth" replace state={{ from: '/admin' }} />
+  }
+
+  if (!user.is_admin && user.role !== 'admin') {
+    return <Navigate to="/dashboard" replace />
+  }
+
+  return <>{children}</>
+}
+
+function NotFoundPage() {
+  return (
+    <div className="container page">
+      <div className="card not-found">
+        <span className="eyebrow">404</span>
+        <h1>Page not found</h1>
+        <p className="muted">
+          The page you are looking for does not exist or has been moved.
+        </p>
+        <Link to="/" className="btn btn-primary">
+          Back to home
+        </Link>
+      </div>
+    </div>
+  )
+}
+
+export default function App() {
+  const location = useLocation()
+
+  useEffect(() => {
+    window.scrollTo(0, 0)
+  }, [location.pathname])
+
+  return (
+    <div className="app-shell">
+      <SiteHeader />
+      <main className="app-main">
+        <Routes>
+          <Route path="/" element={<LandingPage />} />
+          <Route path="/auth" element={<AuthPage />} />
+          <Route path="/translate" element={<TranslatePage />} />
+          <Route path="/voice" element={<VoicePage />} />
+          <Route path="/image" element={<ImagePage />} />
+          <Route path="/documents" element={<DocumentsPage />} />
+          <Route path="/assistant" element={<AssistantPage />} />
+          <Route path="/feedback" element={<FeedbackPage />} />
+
+          <Route
+            path="/dashboard"
+            element={
+              <RequireAuth>
+                <DashboardPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/history"
+            element={
+              <RequireAuth>
+                <HistoryPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/favorites"
+            element={
+              <RequireAuth>
+                <FavoritesPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/settings"
+            element={
+              <RequireAuth>
+                <SettingsPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/admin"
+            element={
+              <RequireAdmin>
+                <AdminPage />
+              </RequireAdmin>
+            }
+          />
+
+          <Route path="*" element={<NotFoundPage />} />
+        </Routes>
       </main>
-
-      <footer>
-        <div className="footer-container">
-          <div className="footer-links">
-            <Link to="/" className="footer-link">Home</Link>
-            <Link to="/features" className="footer-link">Features</Link>
-            <Link to="/about" className="footer-link">About</Link>
-            <Link to="/auth" className="footer-link">Login</Link>
-          </div>
-          <div className="footer-bottom">
-            <p>2026 LinguaAI. All rights reserved.</p>
-            <p>Privacy · Terms</p>
-          </div>
-        </div>
-      </footer>
+      <SiteFooter />
     </div>
   )
 }

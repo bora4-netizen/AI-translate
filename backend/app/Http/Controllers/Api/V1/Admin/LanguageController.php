@@ -25,11 +25,10 @@ class LanguageController extends ApiController
         $query = Language::query()->orderBy('sort_order')->orderBy('name');
 
         if ($search = trim((string) $request->query('search', ''))) {
-            $like = '%'.addcslashes($search, '%_\\').'%';
-            $query->where(function ($q) use ($like) {
-                $q->where('code', 'like', $like)
-                    ->orWhere('name', 'like', $like)
-                    ->orWhere('native_name', 'like', $like);
+            $query->where(function ($q) use ($search) {
+                $this->whereLike($q, 'code', $search);
+                $this->whereLike($q, 'name', $search, 'or');
+                $this->whereLike($q, 'native_name', $search, 'or');
             });
         }
 
