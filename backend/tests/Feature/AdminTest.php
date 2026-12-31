@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Exceptions\ProviderRequestException;
 use App\Models\AuditLog;
 use App\Models\Feedback;
 use App\Models\Language;
@@ -293,7 +294,8 @@ class AdminTest extends TestCase
             ->assertJsonPath('data.openai.api_key_masked', null)
             ->assertJsonPath('data.openai.source', 'none')
             ->assertJsonPath('data.google.configured', false)
-            ->assertJsonPath('data.order', ['openai', 'google']);
+            ->assertJsonPath('data.local.configured', false)
+            ->assertJsonPath('data.order', ['local', 'openai', 'google']);
 
         // Save OpenAI key + custom model.
         $updated = $this->withHeaders($headers)->putJson('/api/v1/admin/providers/openai', [
@@ -322,9 +324,9 @@ class AdminTest extends TestCase
             ->assertJsonPath('data.capabilities.assistant', true);
         $this->assertStringNotContainsString('sk-test-secret-123456', $config->getContent());
 
-        // Provider order.
+        // Provider order (local is always appended when omitted).
         $this->withHeaders($headers)->putJson('/api/v1/admin/providers/order', ['order' => ['google', 'openai']])
-            ->assertOk()->assertJsonPath('data.order', ['google', 'openai']);
+            ->assertOk()->assertJsonPath('data.order', ['google', 'openai', 'local']);
         $this->withHeaders($headers)->putJson('/api/v1/admin/providers/order', ['order' => ['bing']])
             ->assertStatus(422)->assertJsonStructure(['error' => ['details' => ['order.0']]]);
 
@@ -403,7 +405,7 @@ class AdminTest extends TestCase
 
             public function models(): array
             {
-                throw new \App\Exceptions\ProviderRequestException('openai', 'Incorrect API key provided.', 401, 'invalid_api_key');
+                throw new ProviderRequestException('openai', 'Incorrect API key provided.', 401, 'invalid_api_key');
             }
         };
         $this->app->instance(OpenAIClient::class, $failing);

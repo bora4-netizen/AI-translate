@@ -197,8 +197,7 @@ export default function DocumentsPage() {
       )}
       {!providerReady && (
         <Alert kind="warning">
-          No translation provider is configured yet. Add an OpenAI or Google Translate API key in
-          Admin → Providers.
+          The local AI engine is not ready. Start it with <code>cd python-ai-service && python3 main.py</code> (no API key needed).
         </Alert>
       )}
 

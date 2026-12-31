@@ -97,7 +97,7 @@ class UserController extends ApiController
             'daily_quota' => ['nullable', 'integer', 'min:0', 'max:100000'],
         ]);
 
-        $user = DB::transaction(function () use ($data, $request) {
+        $user = DB::transaction(function () use ($data) {
             $user = User::create([
                 'name' => trim(strip_tags($data['name'])),
                 'email' => mb_strtolower($data['email']),

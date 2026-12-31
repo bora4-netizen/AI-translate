@@ -530,17 +530,7 @@ export default function VoicePage() {
             </>
           )}
         </section>
-      ) : (
-        <div className="inline-cta">
-          <div>
-            <strong>Sign in to keep your voice history</strong>
-            <p className="muted small">Guests can translate audio, but sessions are saved to accounts only.</p>
-          </div>
-          <Link to="/auth" className="btn btn-primary">
-            Sign in
-          </Link>
-        </div>
-      )}
+      ) : null}
     </div>
   )
 }

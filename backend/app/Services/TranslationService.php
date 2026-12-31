@@ -9,7 +9,6 @@ use App\Models\TranslationHistory;
 use App\Models\User;
 use App\Services\AI\Contracts\TranslationProvider;
 use App\Services\AI\Dto\TranslationRequest;
-use App\Services\AI\Dto\TranslationResult;
 use App\Services\Dto\TranslatedText;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
@@ -337,7 +336,7 @@ class TranslationService
         }
 
         if ($fallback) {
-            $warnings[] = 'Advanced options (formality modes, alternatives, grammar notes, word explanations) require an advanced translation provider such as OpenAI. Only the standard translation was returned.';
+            $warnings[] = 'Advanced options (formality modes, alternatives, grammar notes, word explanations) require an advanced translation provider (e.g. LinguaAI Local Engine with its assistant model, or OpenAI). Only the standard translation was returned.';
             $warnings[] = 'advanced_options_unavailable';
 
             return $fallback;

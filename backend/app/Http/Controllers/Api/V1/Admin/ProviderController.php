@@ -54,6 +54,18 @@ class ProviderController extends ApiController
             $changed[] = 'api_key';
         }
 
+        if ($provider === 'local') {
+            $data = $request->validate([
+                'url' => ['sometimes', 'nullable', 'url', 'max:255'],
+            ]);
+
+            if (array_key_exists('url', $data)) {
+                SystemSetting::setValue('providers.local.url', filled($data['url']) ? rtrim((string) $data['url'], '/') : null, 'providers', 'string', false, null, $actor?->id);
+                $changed[] = 'url';
+                $this->settings->localHealth(true);
+            }
+        }
+
         if ($provider === 'openai') {
             $data = $request->validate([
                 'base_url' => ['sometimes', 'nullable', 'url', 'max:255'],
@@ -96,7 +108,7 @@ class ProviderController extends ApiController
     public function updateOrder(Request $request): JsonResponse
     {
         $data = $request->validate([
-            'order' => ['required', 'array', 'min:1', 'max:2'],
+            'order' => ['required', 'array', 'min:1', 'max:3'],
             'order.*' => ['required', 'string', 'distinct', Rule::in(SettingsService::PROVIDERS)],
         ]);
 
@@ -131,7 +143,17 @@ class ProviderController extends ApiController
         $details = [];
 
         try {
-            if ($provider === 'openai') {
+            if ($provider === 'local') {
+                $health = $this->settings->localHealth(true);
+                $connected = (bool) ($health['healthy'] ?? false);
+                $message = $connected
+                    ? 'Connected to LinguaAI Local Engine successfully (no API key required).'
+                    : 'Local AI engine is not reachable at '.$this->settings->provider('local', 'url', config('linguaai.local.url')).'. Start it with ./dev.sh or point LOCAL_AI_URL to your running engine.';
+                $details = [
+                    'models' => $health['models'] ?? [],
+                    'capabilities' => $health['capabilities'] ?? [],
+                ];
+            } elseif ($provider === 'openai') {
                 if (! $this->settings->openaiConfigured()) {
                     throw new ProviderRequestException('openai', 'OpenAI is not configured. Add an API key first.', 422, 'not_configured');
                 }

@@ -13,6 +13,7 @@ use App\Services\AI\GoogleTranslateProvider;
 use App\Services\AI\OpenAITranslationProvider;
 use Database\Seeders\LanguageSeeder;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 use Tests\Support\Fakes\FakeAssistantProvider;
 use Tests\Support\Fakes\FakeLanguageDetector;
@@ -29,6 +30,14 @@ abstract class TestCase extends BaseTestCase
 
         Storage::fake('private');
         $this->seed(LanguageSeeder::class);
+
+        // Avoid contacting a real local AI engine during tests; dedicated
+        // local-provider tests override this cached health response.
+        Cache::put('linguaai.local.health', [
+            'healthy' => false,
+            'capabilities' => [],
+            'models' => [],
+        ], 3600);
     }
 
     /**

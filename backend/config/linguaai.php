@@ -8,6 +8,13 @@ return [
     | AI provider endpoints & default models (overridable from Admin > Providers)
     |--------------------------------------------------------------------------
     */
+    'local' => [
+        'url' => env('LOCAL_AI_URL', 'http://127.0.0.1:8010'),
+        'timeout' => (int) env('LOCAL_AI_TIMEOUT', 180),
+        'connect_timeout' => (int) env('LOCAL_AI_CONNECT_TIMEOUT', 5),
+        'health_cache_seconds' => (int) env('LOCAL_AI_HEALTH_CACHE_SECONDS', 30),
+    ],
+
     'storage' => [
         // Private disk used for all uploaded and generated files (never public).
         'disk' => env('PRIVATE_FILESYSTEM_DISK', 'private'),
@@ -33,8 +40,9 @@ return [
         'timeout' => (int) env('GOOGLE_TRANSLATE_TIMEOUT', 30),
     ],
 
-    // Order in which providers are tried. Individual entries can be disabled in admin.
-    'translation_providers' => ['openai', 'google'],
+    // Order in which providers are tried. Local AI is keyless and tried first;
+    // cloud providers are used automatically only when their keys are configured.
+    'translation_providers' => ['local', 'openai', 'google'],
 
     'tts' => [
         'default_voice' => env('TTS_DEFAULT_VOICE', 'alloy'),

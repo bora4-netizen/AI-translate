@@ -2,9 +2,11 @@
 
 namespace App\Services;
 
+use App\Models\Language;
 use App\Models\SystemSetting;
 use App\Models\User;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
 
 /**
  * Central access point for admin-configurable platform settings.
@@ -25,7 +27,11 @@ class SettingsService
         'registration',
     ];
 
-    public const PROVIDERS = ['openai', 'google'];
+    public const PROVIDERS = ['local', 'openai', 'google'];
+
+    public const LOCAL_FIELDS = [
+        'url' => ['secret' => false, 'default' => 'http://127.0.0.1:8010'],
+    ];
 
     public const OPENAI_FIELDS = [
         'api_key' => ['secret' => true, 'default' => ''],
@@ -169,6 +175,50 @@ class SettingsService
         return (bool) SystemSetting::getValue("providers.{$provider}.enabled", true);
     }
 
+    public function localEnabled(): bool
+    {
+        return $this->providerEnabled('local');
+    }
+
+    /**
+     * Probe the local keyless AI engine. Result is cached briefly so a slow or
+     * stopped engine never delays normal API requests.
+     */
+    public function localHealth(bool $fresh = false): array
+    {
+        $cacheKey = 'linguaai.local.health';
+
+        if ($fresh) {
+            Cache::forget($cacheKey);
+        }
+
+        return Cache::remember(
+            $cacheKey,
+            max(1, (int) config('linguaai.local.health_cache_seconds', 30)),
+            function (): array {
+                $url = rtrim((string) $this->provider('local', 'url', config('linguaai.local.url')), '/');
+
+                try {
+                    $response = Http::acceptJson()->connectTimeout(2)->timeout(5)->get($url.'/health');
+                    $json = $response->json();
+
+                    return $response->successful() && is_array($json)
+                        ? ['healthy' => true, 'capabilities' => (array) ($json['capabilities'] ?? []), 'models' => (array) ($json['models'] ?? [])]
+                        : ['healthy' => false, 'capabilities' => [], 'models' => []];
+                } catch (\Throwable) {
+                    return ['healthy' => false, 'capabilities' => [], 'models' => []];
+                }
+            }
+        );
+    }
+
+    public function localConfigured(): bool
+    {
+        // Local engine is keyless — no API key needed. It is considered configured
+        // when enabled; requests will surface a clear error if the engine is not running.
+        return $this->localEnabled();
+    }
+
     public function openaiConfigured(): bool
     {
         return $this->providerEnabled('openai') && filled($this->provider('openai', 'api_key'));
@@ -185,13 +235,13 @@ class SettingsService
         $order = SystemSetting::getValue('providers.order');
 
         if (! is_array($order) || $order === []) {
-            $order = (array) config('linguaai.translation_providers', ['openai', 'google']);
+            $order = (array) config('linguaai.translation_providers', ['local', 'openai', 'google']);
         }
 
         $order = array_values(array_intersect($order, self::PROVIDERS));
 
         if ($order === []) {
-            $order = ['openai', 'google'];
+            $order = ['local', 'openai', 'google'];
         }
 
         return $order;
@@ -214,8 +264,21 @@ class SettingsService
 
         $openaiKey = $this->provider('openai', 'api_key');
         $googleKey = $this->provider('google', 'api_key');
+        $localHealth = $this->localHealth();
 
         return [
+            'local' => [
+                'name' => 'LinguaAI Local Engine',
+                'enabled' => $this->localEnabled(),
+                'configured' => $this->localConfigured(),
+                'capabilities' => ['translation', 'assistant', 'vision_ocr', 'speech_to_text', 'text_to_speech', 'language_detection', 'alternatives', 'grammar_correction'],
+                'api_key_masked' => null,
+                'source' => SystemSetting::getValue('providers.local.url') ? 'database' : (filled(config('linguaai.local.url')) ? 'environment' : 'default'),
+                'models' => $localHealth['models'] ?? [],
+                'fields' => [
+                    'url' => $this->provider('local', 'url', config('linguaai.local.url')),
+                ],
+            ],
             'openai' => [
                 'name' => 'OpenAI',
                 'enabled' => $this->providerEnabled('openai'),
@@ -255,18 +318,25 @@ class SettingsService
      */
     public function capabilities(): array
     {
+        $local = $this->localHealth();
+        $localReady = $this->localEnabled() && ($local['healthy'] ?? false);
+        $localCaps = $localReady ? ($local['capabilities'] ?? []) : [];
         $openai = $this->openaiConfigured();
         $google = $this->googleConfigured();
-        $anyTranslation = $openai || $google;
+        $localEnabled = $this->localEnabled();
+        // Local engine is keyless and provides all capabilities when enabled.
+        // If the engine is not running, the UI can still show features; requests
+        // will return a clear "start the local AI engine" error.
+        $anyTranslation = $localEnabled || $localReady || $openai || $google;
 
         return [
             'translation' => $anyTranslation,
-            'advanced_translation' => $openai,
+            'advanced_translation' => $localEnabled || $openai || (bool) ($localCaps['advanced_translation'] ?? false),
             'language_detection' => $anyTranslation,
-            'assistant' => $openai,
-            'image_ocr' => $openai,
-            'speech_to_text' => $openai,
-            'text_to_speech' => $openai,
+            'assistant' => $localEnabled || $openai || (bool) ($localCaps['assistant'] ?? false),
+            'image_ocr' => $localEnabled || $openai || (bool) ($localCaps['image_ocr'] ?? false),
+            'speech_to_text' => $localEnabled || $openai || (bool) ($localCaps['speech_to_text'] ?? false),
+            'text_to_speech' => $localEnabled || $openai || (bool) ($localCaps['text_to_speech'] ?? false),
             'document_translation' => $anyTranslation,
         ];
     }
@@ -276,7 +346,7 @@ class SettingsService
      */
     public function activeLanguageCodes(bool $fresh = false): array
     {
-        $loader = fn () => \App\Models\Language::query()->where('is_active', true)->pluck('code')->all();
+        $loader = fn () => Language::query()->where('is_active', true)->pluck('code')->all();
 
         if ($fresh) {
             Cache::forget('languages.active_codes');

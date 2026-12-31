@@ -1247,7 +1247,7 @@ function AdminProvidersPanel() {
         </div>
         <div className="order-list">
           {order.map((key, index) => {
-            const info = key === 'openai' ? status.openai : key === 'google' ? status.google : null
+            const info = key === 'local' ? status.local : key === 'openai' ? status.openai : key === 'google' ? status.google : null
             return (
               <div key={key} className="order-item">
                 <span className="order-index">{index + 1}</span>
@@ -1332,7 +1332,7 @@ function ProviderCard({
     setSaving(true)
     const body: Record<string, unknown> = {
       enabled,
-      clear_api_key: clearKey,
+      ...(providerKey !== 'local' ? { clear_api_key: clearKey } : {}),
     }
     if (apiKey.trim()) body.api_key = apiKey.trim()
     for (const [key, value] of Object.entries(fields)) {
@@ -1383,7 +1383,10 @@ function ProviderCard({
         <div>
           <h2>{info.name}</h2>
           <p className="muted small">
-            Key: {info.api_key_masked ?? 'not configured'} · Source: {info.source}
+            {providerKey === 'local'
+              ? 'Keyless local engine · no API key required'
+              : `Key: ${info.api_key_masked ?? 'not configured'}`}
+            {' · '}Source: {info.source}
           </p>
         </div>
         <div className="row gap-xs wrap">
@@ -1420,23 +1423,25 @@ function ProviderCard({
       </div>
 
       <div className="form-grid-2">
-        <div className="form-group">
-          <label className="label" htmlFor={`${providerKey}-api-key`}>
-            API key
-          </label>
-          <input
-            id={`${providerKey}-api-key`}
-            type="password"
-            className="input"
-            value={apiKey}
-            onChange={(event) => setApiKey(event.target.value)}
-            placeholder={info.api_key_masked ? 'Enter a new key to replace the current one' : 'Enter API key'}
-            autoComplete="off"
-          />
-          <span className="field-hint">
-            Keys are stored securely and never returned in full.
-          </span>
-        </div>
+        {providerKey !== 'local' && (
+          <div className="form-group">
+            <label className="label" htmlFor={`${providerKey}-api-key`}>
+              API key
+            </label>
+            <input
+              id={`${providerKey}-api-key`}
+              type="password"
+              className="input"
+              value={apiKey}
+              onChange={(event) => setApiKey(event.target.value)}
+              placeholder={info.api_key_masked ? 'Enter a new key to replace the current one' : 'Enter API key'}
+              autoComplete="off"
+            />
+            <span className="field-hint">
+              Keys are stored securely and never returned in full.
+            </span>
+          </div>
+        )}
         <div className="form-group checkbox-field">
           <label className="checkbox">
             <input
@@ -1446,34 +1451,42 @@ function ProviderCard({
             />
             <span>Provider enabled</span>
           </label>
-          <label className="checkbox">
-            <input
-              type="checkbox"
-              checked={clearKey}
-              onChange={(event) => setClearKey(event.target.checked)}
-            />
-            <span>Remove stored database API key</span>
-          </label>
+          {providerKey !== 'local' && (
+            <label className="checkbox">
+              <input
+                type="checkbox"
+                checked={clearKey}
+                onChange={(event) => setClearKey(event.target.checked)}
+              />
+              <span>Remove stored database API key</span>
+            </label>
+          )}
         </div>
 
         {Object.entries(fields).map(([fieldKey, value]) => (
           <div className="form-group" key={fieldKey}>
             <label className="label" htmlFor={`${providerKey}-${fieldKey}`}>
-              {titleCase(fieldKey)}
+              {fieldKey === 'url' ? 'Engine URL' : titleCase(fieldKey)}
             </label>
             <input
               id={`${providerKey}-${fieldKey}`}
               className="input"
-              type={fieldKey === 'base_url' || fieldKey === 'endpoint' ? 'url' : 'text'}
+              type={fieldKey === 'url' || fieldKey === 'base_url' || fieldKey === 'endpoint' ? 'url' : 'text'}
               value={value}
               onChange={(event) =>
                 setFields((current) => ({ ...current, [fieldKey]: event.target.value }))
               }
-              placeholder={fieldKey === 'base_url' || fieldKey === 'endpoint' ? 'https://…' : ''}
+              placeholder={fieldKey === 'url' || fieldKey === 'base_url' || fieldKey === 'endpoint' ? 'http://…' : ''}
             />
           </div>
         ))}
       </div>
+
+      {providerKey === 'local' && info.models && Object.keys(info.models).length > 0 && (
+        <div className="small muted">
+          Loaded models: {Object.values(info.models).filter(Boolean).join(' · ')}
+        </div>
+      )}
 
       <div className="form-actions">
         <button type="submit" className="btn btn-primary" disabled={saving || testing}>

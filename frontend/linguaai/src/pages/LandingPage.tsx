@@ -89,15 +89,9 @@ export default function LandingPage() {
               <Link to="/translate" className="btn btn-primary btn-lg">
                 Start translating <ArrowRight size={18} />
               </Link>
-              {user ? (
-                <Link to="/dashboard" className="btn btn-secondary btn-lg">
-                  Open dashboard
-                </Link>
-              ) : (
-                <Link to="/auth" className="btn btn-secondary btn-lg">
-                  Create free account
-                </Link>
-              )}
+              <Link to="/voice" className="btn btn-secondary btn-lg">
+                Try voice translation
+              </Link>
             </div>
             <div className="hero-meta">
               <span>
@@ -255,11 +249,6 @@ export default function LandingPage() {
               <Link to="/translate" className="btn btn-primary btn-lg">
                 Try it now <ArrowRight size={18} />
               </Link>
-              {!user && (
-                <Link to="/auth" className="btn btn-secondary btn-lg">
-                  Sign up free
-                </Link>
-              )}
             </div>
           </div>
         </div>

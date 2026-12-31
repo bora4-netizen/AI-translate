@@ -25,6 +25,8 @@ const TranslationWorkspace: React.FC = () => {
   const [mode, setMode] = useState<'standard' | 'formal' | 'informal' | 'professional' | 'casual'>('standard');
   const [text, setText] = useState('');
   const [translated, setTranslated] = useState<string>('');
+  const [wordExplanations, setWordExplanations] = useState<Array<{term?: string; meaning?: string; part_of_speech?: string; word?: string}>>([]);
+  const [alternatives, setAlternatives] = useState<Array<{text?: string; nuance?: string}>>([]);
   const [loading, setLoading] = useState(false);
   const [detectedLang, setDetectedLang] = useState<string>('');
   const [showDetect, setShowDetect] = useState(false);
@@ -47,21 +49,30 @@ const TranslationWorkspace: React.FC = () => {
   const handleTranslate = async () => {
     if (!text.trim()) return;
     setLoading(true);
+    setWordExplanations([]);
+    setAlternatives([]);
     try {
       const response = await axios.post('/api/v1/translations', {
         text,
         source_language: sourceLang,
         target_language: targetLang,
         mode,
+        explain_words: true,
+        alternatives: true,
       }, {
         headers: { Authorization: `Bearer ${token}` }
       });
-      setTranslated(response.data.data.translation.translated_text);
+      const tr = response.data.data.translation || {};
+      setTranslated(tr.translated_text || '');
+      setWordExplanations(Array.isArray(tr.word_explanations) ? tr.word_explanations : []);
+      setAlternatives(Array.isArray(tr.alternatives) ? tr.alternatives : []);
       setWarnings(response.data.data.warnings || []);
       setQuota(response.data.data.quota || { used: 0, limit: 150, remaining: 150 });
       dispatch(fetchTranslations());
     } catch (e: any) {
       console.error('Translation error:', e.response?.data || e.message);
+      const msg = e?.response?.data?.error?.message || e?.response?.data?.message || 'Translation failed. Please try again.';
+      setWarnings([msg]);
     } finally {
       setLoading(false);
     }
@@ -201,15 +212,59 @@ const TranslationWorkspace: React.FC = () => {
                 <CardHeader>
                   <Typography variant="h6" component="h5">
                     {t('translated_text')}
-                    {detectedLang && <Chip label={detectedLang} size="small" /> }
+                    {detectedLang && <Chip label={detectedLang} size="small" sx={{ ml: 1 }} /> }
                   </Typography>
                 </CardHeader>
                 <CardContent>
-                  <Typography variant="body1" sx={{ whiteSpace: 'pre-wrap' }}>
+                  <Typography variant="body1" sx={{ whiteSpace: 'pre-wrap', fontSize: 18, lineHeight: 1.7 }}>
                     {translated}
                   </Typography>
+
+                  {wordExplanations.length > 0 && (
+                    <Box sx={{ mt: 3, p: 2, bgcolor: '#f7f7fb', borderRadius: 2, border: '1px solid #e6e6ef' }}>
+                      <Typography variant="subtitle1" sx={{ fontWeight: 700, mb: 1 }}>
+                        Word meanings (easy)
+                      </Typography>
+                      <Typography variant="body2" sx={{ color: 'text.secondary', mb: 2 }}>
+                        Simple explanations for the words you translated. Slang and casual words are explained in plain language.
+                      </Typography>
+                      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+                        {wordExplanations.map((item, i) => {
+                          const term = item.term || item.word || '';
+                          const meaning = item.meaning || '';
+                          const pos = item.part_of_speech || '';
+                          if (!term && !meaning) return null;
+                          return (
+                            <Box key={`${term}-${i}`} sx={{ p: 1.5, bgcolor: '#fff', borderRadius: 1.5, border: '1px solid #ececf3' }}>
+                              <Typography variant="body2" sx={{ fontWeight: 700 }}>
+                                {term}
+                                {pos ? <span style={{ fontWeight: 500, color: '#666' }}> ({pos})</span> : null}
+                              </Typography>
+                              <Typography variant="body2" sx={{ color: '#333', mt: 0.25 }}>
+                                {meaning || 'Meaning shown in the translation context above.'}
+                              </Typography>
+                            </Box>
+                          );
+                        })}
+                      </Box>
+                    </Box>
+                  )}
+
+                  {alternatives.length > 0 && (
+                    <Box sx={{ mt: 2, p: 2, bgcolor: '#fafafa', borderRadius: 2, border: '1px solid #eee' }}>
+                      <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1 }}>
+                        Other ways to say it
+                      </Typography>
+                      {alternatives.map((alt, i) => (
+                        <Typography key={i} variant="body2" sx={{ mb: 0.5 }}>
+                          • {alt.text}{alt.nuance ? <span style={{ color: '#666' }}> — {alt.nuance}</span> : null}
+                        </Typography>
+                      ))}
+                    </Box>
+                  )}
+
                   {warnings.length > 0 && (
-                    <Alert severity="warning">
+                    <Alert severity="warning" sx={{ mt: 2 }}>
                       <AlertTitle>{t('warnings')}</AlertTitle>
                       <AlertText>{warnings.map((w, i) => `${i + 1}. ${w}`).join('. ')}</AlertText>
                     </Alert>

@@ -232,13 +232,8 @@ export default function FeedbackPage() {
           </div>
           {!user ? (
             <EmptyState
-              title="Sign in to track feedback"
-              description="You can send feedback as a guest. Sign in to see the status of your past submissions."
-              action={
-                <Link to="/auth" className="btn btn-primary">
-                  Sign in
-                </Link>
-              }
+              title="Feedback tracking unavailable"
+              description="You can send feedback as a guest. Sign-in is disabled in this version."
             />
           ) : listError ? (
             <Alert kind="error" onRetry={() => setReloadKey((value) => value + 1)}>

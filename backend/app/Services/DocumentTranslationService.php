@@ -208,9 +208,11 @@ class DocumentTranslationService
             $warnings = [];
             $provider = $this->translator->pickProvider(false, $warnings);
             $providerName = $provider->name();
-            $model = $providerName === 'openai'
-                ? (string) ($this->settings->provider('openai', 'translation_model', config('linguaai.openai.translation_model')) ?: 'gpt-4o-mini')
-                : 'google-translate-v2';
+            $model = match ($providerName) {
+                'openai' => (string) ($this->settings->provider('openai', 'translation_model', config('linguaai.openai.translation_model')) ?: 'gpt-4o-mini'),
+                'local' => (string) ($this->settings->localHealth()['models']['translation'] ?? 'nllb-200-distilled-600M'),
+                default => 'google-translate-v2',
+            };
 
             $translation->update([
                 'status' => DocumentTranslation::STATUS_COMPLETED,

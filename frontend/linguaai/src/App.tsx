@@ -186,16 +186,7 @@ function SiteHeader() {
                 </div>
               )}
             </div>
-          ) : (
-            <div className="auth-links">
-              <Link to="/auth" className="btn btn-ghost btn-sm">
-                Sign in
-              </Link>
-              <Link to="/auth" className="btn btn-primary btn-sm">
-                Get started
-              </Link>
-            </div>
-          )}
+          ) : null}
 
           <button
             type="button"
@@ -249,11 +240,7 @@ function SiteHeader() {
                 </button>
               </>
             )}
-            {!user && (
-              <NavLink to="/auth" className={linkClass}>
-                <CircleUser size={16} /> Sign in
-              </NavLink>
-            )}
+            {null}
           </div>
         </div>
       )}
@@ -289,45 +276,13 @@ function SiteFooter() {
 }
 
 function RequireAuth({ children }: { children: ReactNode }) {
-  const { user, loading } = useAuth()
-  const location = useLocation()
-
-  if (loading) {
-    return (
-      <div className="container page">
-        <LoadingBlock label="Checking your session…" />
-      </div>
-    )
-  }
-
-  if (!user) {
-    const from = `${location.pathname}${location.search}`
-    return <Navigate to="/auth" replace state={{ from }} />
-  }
-
+  // Auth removed: allow guest access.
   return <>{children}</>
 }
 
 function RequireAdmin({ children }: { children: ReactNode }) {
-  const { user, loading } = useAuth()
-
-  if (loading) {
-    return (
-      <div className="container page">
-        <LoadingBlock label="Checking permissions…" />
-      </div>
-    )
-  }
-
-  if (!user) {
-    return <Navigate to="/auth" replace state={{ from: '/admin' }} />
-  }
-
-  if (!user.is_admin && user.role !== 'admin') {
-    return <Navigate to="/dashboard" replace />
-  }
-
-  return <>{children}</>
+  // Auth removed.
+  return <Navigate to="/" replace />
 }
 
 function NotFoundPage() {
@@ -360,7 +315,7 @@ export default function App() {
       <main className="app-main">
         <Routes>
           <Route path="/" element={<LandingPage />} />
-          <Route path="/auth" element={<AuthPage />} />
+          <Route path="/auth" element={<Navigate to="/translate" replace />} />
           <Route path="/translate" element={<TranslatePage />} />
           <Route path="/voice" element={<VoicePage />} />
           <Route path="/image" element={<ImagePage />} />

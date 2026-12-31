@@ -10,9 +10,9 @@ use App\Services\FileStorageService;
 use App\Services\SettingsService;
 use App\Services\TextToSpeechService;
 use App\Services\TranslationService;
+use App\Services\UsageTrackingService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Validation\Rule;
 
 class TranslationController extends ApiController
@@ -203,7 +203,7 @@ class TranslationController extends ApiController
      */
     protected function quotaSnapshot($user, Request $request, string $feature): ?array
     {
-        $summary = app(\App\Services\UsageTrackingService::class)->quotaSummary($user, $request->ip());
+        $summary = app(UsageTrackingService::class)->quotaSummary($user, $request->ip());
 
         return $summary[$feature] ?? null;
     }

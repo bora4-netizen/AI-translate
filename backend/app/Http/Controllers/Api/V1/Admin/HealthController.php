@@ -91,7 +91,11 @@ class HealthController extends ApiController
 
         // AI providers
         $providers = $this->settings->providerStatus();
+        $localHealth = $this->settings->localHealth();
         $checks['providers'] = [
+            'local_configured' => $providers['local']['configured'],
+            'local_enabled' => $providers['local']['enabled'],
+            'local_models' => $localHealth['models'] ?? [],
             'openai_configured' => $providers['openai']['configured'],
             'openai_enabled' => $providers['openai']['enabled'],
             'google_configured' => $providers['google']['configured'],

@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
-import { api, getToken, saveToken } from './api'
-import type { User } from './types'
+import { api, getToken, saveToken } from '../api'
+import type { User } from '../types'
 
 interface AuthContextValue {
   user: User | null

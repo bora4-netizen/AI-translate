@@ -271,9 +271,11 @@ export interface ProviderInfo {
   api_key_masked: string | null
   source: string
   fields: Record<string, string | null>
+  models?: Record<string, string | null>
 }
 
 export interface ProviderStatus {
+  local: ProviderInfo
   openai: ProviderInfo
   google: ProviderInfo
   order: string[]

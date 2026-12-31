@@ -2,10 +2,8 @@
 
 namespace App\Http\Controllers\Api\V1;
 
-use App\Exceptions\ApiException;
 use App\Http\Resources\AiConversationResource;
 use App\Http\Resources\AiMessageResource;
-use App\Http\Resources\TranslationResource;
 use App\Models\AiConversation;
 use App\Services\AIAssistantService;
 use App\Services\UsageTrackingService;

@@ -17,7 +17,9 @@ import { LanguageSelect } from '../components/LanguageSelect'
 import { useAuth } from '../context/AuthContext'
 import { useConfig } from '../context/ConfigContext'
 import { languageLabel } from '../utils'
-import type { QuotaInfo, Translation } from '../types'
+import type { Language, QuotaInfo, Translation } from '../types'
+
+const EMPTY_LANGUAGES: Language[] = []
 
 interface TranslateResponse {
   translation: Translation
@@ -44,7 +46,7 @@ export default function TranslatePage() {
   const [mode, setMode] = useState('standard')
   const [alternatives, setAlternatives] = useState(false)
   const [grammarCorrection, setGrammarCorrection] = useState(false)
-  const [explainWords, setExplainWords] = useState(false)
+  const [explainWords, setExplainWords] = useState(true)
   const [context, setContext] = useState('')
   const [showAdvanced, setShowAdvanced] = useState(false)
 
@@ -71,7 +73,7 @@ export default function TranslatePage() {
     setInitialized(true)
   }, [config, user, initialized])
 
-  const languages = config?.languages ?? []
+  const languages = config?.languages ?? EMPTY_LANGUAGES
   const featureEnabled = config?.features.text_translation !== false
   const providerReady = config?.capabilities.translation !== false
   const maxChars = config?.limits.text_max_chars ?? 10000
@@ -229,8 +231,7 @@ export default function TranslatePage() {
       )}
       {!providerReady && (
         <Alert kind="warning">
-          No translation provider is configured yet. An administrator needs to add an OpenAI or
-          Google Translate API key under Admin → Providers.
+          The local AI engine is not ready. Start it with <code>cd python-ai-service && python3 main.py</code> (no API key needed).
         </Alert>
       )}
 
@@ -362,17 +363,32 @@ export default function TranslatePage() {
                 )}
                 {result.translation.word_explanations.length > 0 && (
                   <div className="result-section">
-                    <h4>Word explanations</h4>
-                    <div className="word-explanations">
-                      {result.translation.word_explanations.map((item, index) => (
-                        <div className="word-chip" key={index}>
-                          {Object.entries(item).map(([key, value]) => (
-                            <span key={key}>
-                              <strong>{key}:</strong> {String(value)}
-                            </span>
-                          ))}
-                        </div>
-                      ))}
+                    <h4>Word meanings (easy to understand)</h4>
+                    <p className="muted small" style={{ marginTop: 4, marginBottom: 10 }}>
+                      Simple explanations for each word or phrase. Slang and casual words are explained in plain language.
+                    </p>
+                    <div className="word-explanations" style={{ display: 'grid', gap: 10 }}>
+                      {result.translation.word_explanations.map((item, index) => {
+                        const term = String(item.term ?? item.word ?? item.phrase ?? '')
+                        const meaning = String(item.meaning ?? item.explanation ?? item.definition ?? '')
+                        const pos = String(item.part_of_speech ?? item.type ?? '')
+                        const extra = Object.entries(item)
+                          .filter(([k]) => !['term', 'word', 'phrase', 'meaning', 'explanation', 'definition', 'part_of_speech', 'type'].includes(k))
+                          .map(([, v]) => String(v))
+                          .filter(Boolean)
+                          .join(' · ')
+                        return (
+                          <div className="word-chip" key={index} style={{ padding: '10px 12px', borderRadius: 10, border: '1px solid rgba(0,0,0,0.08)', background: 'rgba(0,0,0,0.02)' }}>
+                            <div style={{ fontWeight: 700, marginBottom: 4 }}>
+                              {term || `Word ${index + 1}`}
+                              {pos ? <span style={{ fontWeight: 500, opacity: 0.7 }}> ({pos})</span> : null}
+                            </div>
+                            <div style={{ lineHeight: 1.5 }}>
+                              {meaning || extra || 'Meaning shown in context of the translation.'}
+                            </div>
+                          </div>
+                        )
+                      })}
                     </div>
                   </div>
                 )}
@@ -434,11 +450,7 @@ export default function TranslatePage() {
                     />
                     {result.translation.is_favorite ? 'Favorited' : 'Favorite'}
                   </button>
-                ) : (
-                  <Link to="/auth" className="btn btn-ghost btn-sm">
-                    Sign in to save
-                  </Link>
-                )}
+                ) : null}
               </div>
             )}
             {speakError && <Alert kind="error">{speakError}</Alert>}
@@ -537,22 +549,7 @@ export default function TranslatePage() {
         )}
       </div>
 
-      {!user && (
-        <div className="inline-cta">
-          <div>
-            <strong>Want history, favorites and higher quotas?</strong>
-            <p className="muted small">Create a free account to sync across devices.</p>
-          </div>
-          <div className="inline-actions">
-            <Link to="/auth" className="btn btn-primary">
-              Sign in or register
-            </Link>
-            <Link to="/history" className="btn btn-secondary">
-              <History size={16} /> History
-            </Link>
-          </div>
-        </div>
-      )}
+      {null}
     </div>
   )
 }

@@ -380,17 +380,7 @@ export default function ImagePage() {
             </>
           )}
         </section>
-      ) : (
-        <div className="inline-cta">
-          <div>
-            <strong>Sign in to keep your image history</strong>
-            <p className="muted small">Guests can translate images; history is stored for accounts.</p>
-          </div>
-          <Link to="/auth" className="btn btn-primary">
-            Sign in
-          </Link>
-        </div>
-      )}
+      ) : null}
     </div>
   )
 }

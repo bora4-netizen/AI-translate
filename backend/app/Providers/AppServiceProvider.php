@@ -7,11 +7,17 @@ use App\Services\AI\Contracts\LanguageDetector;
 use App\Services\AI\Contracts\OcrProvider;
 use App\Services\AI\Contracts\SpeechToTextProvider;
 use App\Services\AI\Contracts\TextToSpeechProvider;
+use App\Services\AI\LocalAssistantProvider;
+use App\Services\AI\LocalLanguageDetector;
+use App\Services\AI\LocalOcrProvider;
+use App\Services\AI\LocalSpeechToTextProvider;
+use App\Services\AI\LocalTextToSpeechProvider;
 use App\Services\AI\OpenAIAssistantProvider;
 use App\Services\AI\OpenAILanguageDetector;
 use App\Services\AI\OpenAISpeechToTextProvider;
 use App\Services\AI\OpenAITextToSpeechProvider;
 use App\Services\AI\OpenAIVisionOcrProvider;
+use App\Services\SettingsService;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -25,13 +31,18 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        // Default provider implementations. Tests (or future vendors) can
-        // rebind these contracts without touching business logic.
-        $this->app->bind(LanguageDetector::class, OpenAILanguageDetector::class);
-        $this->app->bind(OcrProvider::class, OpenAIVisionOcrProvider::class);
-        $this->app->bind(SpeechToTextProvider::class, OpenAISpeechToTextProvider::class);
-        $this->app->bind(TextToSpeechProvider::class, OpenAITextToSpeechProvider::class);
-        $this->app->bind(AssistantProvider::class, OpenAIAssistantProvider::class);
+        // Prefer the keyless local AI engine when it is reachable; otherwise
+        // fall back to OpenAI-compatible cloud providers. Tests (or future
+        // vendors) can rebind these contracts without touching business logic.
+        $resolve = fn ($local, $cloud) => fn ($app) => $app->make(SettingsService::class)->localConfigured()
+            ? $app->make($local)
+            : $app->make($cloud);
+
+        $this->app->bind(LanguageDetector::class, $resolve(LocalLanguageDetector::class, OpenAILanguageDetector::class));
+        $this->app->bind(OcrProvider::class, $resolve(LocalOcrProvider::class, OpenAIVisionOcrProvider::class));
+        $this->app->bind(SpeechToTextProvider::class, $resolve(LocalSpeechToTextProvider::class, OpenAISpeechToTextProvider::class));
+        $this->app->bind(TextToSpeechProvider::class, $resolve(LocalTextToSpeechProvider::class, OpenAITextToSpeechProvider::class));
+        $this->app->bind(AssistantProvider::class, $resolve(LocalAssistantProvider::class, OpenAIAssistantProvider::class));
     }
 
     /**

@@ -4,11 +4,11 @@ namespace App\Services;
 
 use App\Exceptions\ApiException;
 use App\Exceptions\ProviderNotConfiguredException;
-use App\Services\AI\PromptSanitizer;
 use App\Models\AiConversation;
 use App\Models\AiMessage;
 use App\Models\Translation;
 use App\Models\User;
+use App\Services\AI\PromptSanitizer;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -63,7 +63,7 @@ class AIAssistantService
         $provider = $this->registry->assistant();
 
         if (! $provider->isConfigured()) {
-            throw new ProviderNotConfiguredException('openai', 'ai_assistant');
+            throw new ProviderNotConfiguredException($provider->name(), 'ai_assistant');
         }
 
         $content = trim($content);
@@ -221,7 +221,7 @@ PROMPT;
                 ."<reference_translation source=\"{$src}\" target=\"{$tgt}\" mode=\"{$mode}\">\n"
                 ."Source ({$sourceName}):\n<source_text>{$sourceText}</source_text>\n"
                 ."Translation ({$targetName}):\n<translated_text>{$translatedText}</translated_text>\n"
-                ."</reference_translation>";
+                .'</reference_translation>';
         }
 
         return $prompt;

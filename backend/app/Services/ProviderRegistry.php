@@ -9,12 +9,8 @@ use App\Services\AI\Contracts\SpeechToTextProvider;
 use App\Services\AI\Contracts\TextToSpeechProvider;
 use App\Services\AI\Contracts\TranslationProvider;
 use App\Services\AI\GoogleTranslateProvider;
-use App\Services\AI\OpenAIAssistantProvider;
-use App\Services\AI\OpenAILanguageDetector;
-use App\Services\AI\OpenAISpeechToTextProvider;
-use App\Services\AI\OpenAITextToSpeechProvider;
+use App\Services\AI\LocalTranslationProvider;
 use App\Services\AI\OpenAITranslationProvider;
-use App\Services\AI\OpenAIVisionOcrProvider;
 
 /**
  * Resolves AI provider adapters from the service container.
@@ -28,6 +24,7 @@ class ProviderRegistry
     public function translationProvider(string $name): ?TranslationProvider
     {
         $class = match ($name) {
+            'local' => LocalTranslationProvider::class,
             'openai' => OpenAITranslationProvider::class,
             'google' => GoogleTranslateProvider::class,
             default => null,
