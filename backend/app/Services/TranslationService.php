@@ -15,7 +15,14 @@ use Illuminate\Validation\ValidationException;
 
 class TranslationService
 {
-    public const MODES = ['standard', 'formal', 'informal', 'professional', 'casual'];
+    public const MODES = [
+        'standard',
+        'natural_conversation',
+        'slang_internet',
+        'professional',
+        'academic',
+        'social_media',
+    ];
 
     public function __construct(
         protected ProviderRegistry $registry,

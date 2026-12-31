@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { Link } from 'react-router-dom'
 import { Image as ImageIcon, RefreshCw, Trash2, Upload } from 'lucide-react'
 import { api, errorMessage } from '../api'
 import { Alert, EmptyState, LoadingBlock, PageHeader, Pagination, QuotaBar, Spinner, StatusBadge } from '../components/ui'

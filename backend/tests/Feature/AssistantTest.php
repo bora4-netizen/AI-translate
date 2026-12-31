@@ -18,10 +18,15 @@ class AssistantTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_guests_cannot_use_the_assistant(): void
+    public function test_guests_can_create_conversations_without_an_account(): void
     {
-        $this->getJson('/api/v1/assistant/conversations')->assertStatus(401);
-        $this->postJson('/api/v1/assistant/conversations', [])->assertStatus(401);
+        $this->getJson('/api/v1/assistant/conversations')
+            ->assertOk()
+            ->assertJsonCount(0, 'data');
+
+        $this->postJson('/api/v1/assistant/conversations', [])
+            ->assertCreated()
+            ->assertJsonPath('data.title', 'New conversation');
     }
 
     public function test_user_can_create_a_conversation_and_send_messages_with_history(): void

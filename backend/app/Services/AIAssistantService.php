@@ -22,11 +22,11 @@ class AIAssistantService
         protected LanguageRepository $languages,
     ) {}
 
-    public function createConversation(User $user, ?string $title = null, ?int $contextTranslationId = null): AiConversation
+    public function createConversation(?User $user, ?string $title = null, ?int $contextTranslationId = null, ?string $guestIp = null): AiConversation
     {
         $contextId = null;
 
-        if ($contextTranslationId) {
+        if ($contextTranslationId && $user) {
             $translation = Translation::query()
                 ->where('id', $contextTranslationId)
                 ->where('user_id', $user->id)
@@ -42,7 +42,8 @@ class AIAssistantService
         $cleanTitle = $title !== null ? trim(strip_tags($title)) : '';
 
         return AiConversation::create([
-            'user_id' => $user->id,
+            'user_id' => $user?->id,
+            'guest_ip' => $user ? null : $guestIp,
             'title' => $cleanTitle !== '' ? Str::limit($cleanTitle, 120, '') : 'New conversation',
             'context_translation_id' => $contextId,
             'messages_count' => 0,
@@ -54,9 +55,12 @@ class AIAssistantService
      *
      * @return array{conversation: AiConversation, user_message: AiMessage, assistant_message: AiMessage}
      */
-    public function sendMessage(User $user, AiConversation $conversation, string $content, ?string $ip = null): array
+    public function sendMessage(?User $user, AiConversation $conversation, string $content, ?string $ip = null): array
     {
-        if ($conversation->user_id !== $user->id) {
+        if ($user && $conversation->user_id !== $user->id) {
+            throw new ApiException('forbidden', 'You do not have access to this conversation.', 403);
+        }
+        if (! $user && ($conversation->user_id !== null || $conversation->guest_ip !== $ip)) {
             throw new ApiException('forbidden', 'You do not have access to this conversation.', 403);
         }
 
@@ -79,7 +83,7 @@ class AIAssistantService
 
         $contextTranslation = null;
 
-        if ($conversation->context_translation_id) {
+        if ($conversation->context_translation_id && $user) {
             $contextTranslation = Translation::query()
                 ->where('id', $conversation->context_translation_id)
                 ->where('user_id', $user->id)
@@ -104,7 +108,7 @@ class AIAssistantService
             $result = $provider->respond($history, $this->buildSystemPrompt($contextTranslation));
         } catch (\Throwable $e) {
             $this->usage->record([
-                'user_id' => $user->id,
+                'user_id' => $user?->id,
                 'ip_address' => $ip,
                 'feature' => 'assistant',
                 'provider' => $provider->name(),
@@ -157,7 +161,7 @@ class AIAssistantService
             $conversation->update($updates);
 
             $this->usage->record([
-                'user_id' => $user->id,
+                'user_id' => $user?->id,
                 'ip_address' => $ip,
                 'feature' => 'assistant',
                 'provider' => $result->provider,

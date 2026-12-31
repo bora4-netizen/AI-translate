@@ -10,6 +10,7 @@ import {
 } from 'react-router-dom'
 import {
   Bot,
+  BookOpen,
   ChevronDown,
   CircleUser,
   FileText,
@@ -28,12 +29,10 @@ import {
   Sun,
   X,
 } from 'lucide-react'
-import { LoadingBlock } from './components/ui'
 import { useAuth } from './context/AuthContext'
 import { useTheme } from './context/ThemeContext'
 import AdminPage from './pages/AdminPage'
 import AssistantPage from './pages/AssistantPage'
-import AuthPage from './pages/AuthPage'
 import DashboardPage from './pages/DashboardPage'
 import DocumentsPage from './pages/DocumentsPage'
 import FavoritesPage from './pages/FavoritesPage'
@@ -44,6 +43,7 @@ import LandingPage from './pages/LandingPage'
 import SettingsPage from './pages/SettingsPage'
 import TranslatePage from './pages/TranslatePage'
 import VoicePage from './pages/VoicePage'
+import WordExplainerPage from './pages/WordExplainerPage'
 import type { User } from './types'
 
 const PRIMARY_LINKS = [
@@ -51,6 +51,7 @@ const PRIMARY_LINKS = [
   { to: '/voice', label: 'Voice', icon: Mic },
   { to: '/image', label: 'Image', icon: ImageIcon },
   { to: '/documents', label: 'Documents', icon: FileText },
+  { to: '/word-explainer', label: 'Word Explainer', icon: BookOpen },
   { to: '/assistant', label: 'Assistant', icon: Bot },
 ]
 
@@ -275,12 +276,12 @@ function SiteFooter() {
   )
 }
 
-function RequireAuth({ children }: { children: ReactNode }) {
+function RequireAuth({ children: _children }: { children: ReactNode }) {
   // Auth removed: allow guest access.
-  return <>{children}</>
+  return <>{_children}</>
 }
 
-function RequireAdmin({ children }: { children: ReactNode }) {
+function RequireAdmin({ children: _children }: { children: ReactNode }) {
   // Auth removed.
   return <Navigate to="/" replace />
 }
@@ -320,6 +321,7 @@ export default function App() {
           <Route path="/voice" element={<VoicePage />} />
           <Route path="/image" element={<ImagePage />} />
           <Route path="/documents" element={<DocumentsPage />} />
+          <Route path="/word-explainer" element={<WordExplainerPage />} />
           <Route path="/assistant" element={<AssistantPage />} />
           <Route path="/feedback" element={<FeedbackPage />} />
 

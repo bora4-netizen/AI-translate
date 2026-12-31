@@ -21,9 +21,12 @@ class AssistantController extends ApiController
     {
         $user = $this->authUser($request);
 
-        $query = AiConversation::query()
-            ->where('user_id', $user->id)
-            ->orderByDesc('id');
+        $query = AiConversation::query()->orderByDesc('id');
+        if ($user) {
+            $query->where('user_id', $user->id);
+        } else {
+            $query->whereNull('user_id')->where('guest_ip', $this->clientIp($request));
+        }
 
         if ($search = trim((string) $request->query('q', ''))) {
             $query->where(function ($q) use ($search) {
@@ -50,6 +53,7 @@ class AssistantController extends ApiController
             $user,
             $data['title'] ?? null,
             isset($data['context_translation_id']) ? (int) $data['context_translation_id'] : null,
+            $this->clientIp($request),
         );
 
         $conversation->load(['contextTranslation', 'messages']);
@@ -60,7 +64,7 @@ class AssistantController extends ApiController
     public function show(Request $request, AiConversation $conversation): JsonResponse
     {
         $user = $this->authUser($request);
-        $this->ensureOwner($conversation, $user);
+        $this->ensureConversationOwner($request, $conversation, $user);
         $conversation->load(['messages' => fn ($q) => $q->orderBy('id'), 'contextTranslation']);
 
         return $this->ok((new AiConversationResource($conversation))->resolve());
@@ -69,7 +73,7 @@ class AssistantController extends ApiController
     public function update(Request $request, AiConversation $conversation): JsonResponse
     {
         $user = $this->authUser($request);
-        $this->ensureOwner($conversation, $user);
+        $this->ensureConversationOwner($request, $conversation, $user);
 
         $data = $request->validate([
             'title' => ['required', 'string', 'max:120'],
@@ -84,7 +88,7 @@ class AssistantController extends ApiController
     public function destroy(Request $request, AiConversation $conversation): JsonResponse
     {
         $user = $this->authUser($request);
-        $this->ensureOwner($conversation, $user);
+        $this->ensureConversationOwner($request, $conversation, $user);
         $conversation->delete();
 
         return $this->message('Conversation deleted.');
@@ -93,7 +97,7 @@ class AssistantController extends ApiController
     public function sendMessage(Request $request, AiConversation $conversation): JsonResponse
     {
         $user = $this->authUser($request);
-        $this->ensureOwner($conversation, $user);
+        $this->ensureConversationOwner($request, $conversation, $user);
 
         $maxChars = (int) config('linguaai.limits.assistant_message_max_chars', 6000);
 
@@ -111,5 +115,17 @@ class AssistantController extends ApiController
             'assistant_message' => (new AiMessageResource($result['assistant_message']))->resolve(),
             'quota' => $this->usage->quotaSummary($user, $request->ip())['assistant'] ?? null,
         ]);
+    }
+
+    private function ensureConversationOwner(Request $request, AiConversation $conversation, ?\App\Models\User $user): void
+    {
+        if ($user) {
+            $this->ensureOwner($conversation, $user);
+            return;
+        }
+
+        if ($conversation->user_id !== null || $conversation->guest_ip !== $this->clientIp($request)) {
+            throw new \App\Exceptions\ApiException('not_found', 'The requested resource was not found.', 404);
+        }
     }
 }

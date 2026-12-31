@@ -1,11 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
 import {
   ArrowRightLeft,
   Bot,
   Check,
   Copy,
-  History,
   Sparkles,
   Star,
   Trash2,
@@ -57,6 +55,7 @@ export default function TranslatePage() {
   const [speaking, setSpeaking] = useState(false)
   const [speakError, setSpeakError] = useState<string | null>(null)
   const [favoriteBusy, setFavoriteBusy] = useState(false)
+  const [selectedExplanation, setSelectedExplanation] = useState<Record<string, unknown> | null>(null)
 
   useEffect(() => {
     if (!config || initialized) return
@@ -111,6 +110,7 @@ export default function TranslatePage() {
     }
     setLoading(true)
     setError(null)
+    setSelectedExplanation(null)
     setCopied(false)
     setSpeakError(null)
     try {
@@ -378,7 +378,13 @@ export default function TranslatePage() {
                           .filter(Boolean)
                           .join(' · ')
                         return (
-                          <div className="word-chip" key={index} style={{ padding: '10px 12px', borderRadius: 10, border: '1px solid rgba(0,0,0,0.08)', background: 'rgba(0,0,0,0.02)' }}>
+                          <button
+                            type="button"
+                            className="word-chip"
+                            key={index}
+                            onClick={() => setSelectedExplanation({ term, meaning, pos, ...item })}
+                            style={{ width: '100%', textAlign: 'left', cursor: 'pointer', padding: '10px 12px', borderRadius: 10, border: '1px solid rgba(0,0,0,0.08)', background: 'rgba(0,0,0,0.02)' }}
+                          >
                             <div style={{ fontWeight: 700, marginBottom: 4 }}>
                               {term || `Word ${index + 1}`}
                               {pos ? <span style={{ fontWeight: 500, opacity: 0.7 }}> ({pos})</span> : null}
@@ -386,10 +392,21 @@ export default function TranslatePage() {
                             <div style={{ lineHeight: 1.5 }}>
                               {meaning || extra || 'Meaning shown in context of the translation.'}
                             </div>
-                          </div>
+                          </button>
                         )
                       })}
                     </div>
+                  </div>
+                )}
+                {selectedExplanation && (
+                  <div className="result-section" style={{ borderLeft: '3px solid var(--primary)', paddingLeft: 14 }}>
+                    <h4>{String(selectedExplanation.term || 'Expression')} — explanation</h4>
+                    <p>{String(selectedExplanation.meaning || 'Meaning shown in context.')}</p>
+                    {String(selectedExplanation.example || '').trim() && (
+                      <p className="muted small"><strong>Example:</strong> {String(selectedExplanation.example)}</p>
+                    )}
+                    {context.trim() && <p className="muted small"><strong>Context:</strong> {context}</p>}
+                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => setSelectedExplanation(null)}>Close</button>
                   </div>
                 )}
                 {result.warnings.length > 0 && (
@@ -481,7 +498,17 @@ export default function TranslatePage() {
             >
               {(config?.modes ?? ['standard']).map((option) => (
                 <option key={option} value={option}>
-                  {option.charAt(0).toUpperCase() + option.slice(1)} tone
+                  {{
+                    standard: 'Standard',
+                    natural_conversation: 'Natural Conversation',
+                    slang_internet: 'Slang and Internet Language',
+                    professional: 'Professional',
+                    academic: 'Academic',
+                    social_media: 'Social Media',
+                    formal: 'Formal',
+                    informal: 'Informal',
+                    casual: 'Casual',
+                  }[option] ?? option}
                 </option>
               ))}
             </select>
@@ -541,9 +568,18 @@ export default function TranslatePage() {
                 className="input"
                 value={context}
                 onChange={(event) => setContext(event.target.value.slice(0, 300))}
-                placeholder="e.g. Business email, casual chat, technical documentation…"
+                list="translation-context-options"
+                placeholder="e.g. Conversation between friends, workplace communication…"
                 maxLength={300}
               />
+              <datalist id="translation-context-options">
+                <option value="Conversation between friends" />
+                <option value="Workplace communication" />
+                <option value="Romantic conversation" />
+                <option value="Gaming conversation" />
+                <option value="Social media comments" />
+                <option value="School or academic writing" />
+              </datalist>
             </div>
           </div>
         )}

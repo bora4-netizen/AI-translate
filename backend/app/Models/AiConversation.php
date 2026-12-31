@@ -10,6 +10,7 @@ class AiConversation extends Model
 {
     protected $fillable = [
         'user_id',
+        'guest_ip',
         'title',
         'context_translation_id',
         'model',

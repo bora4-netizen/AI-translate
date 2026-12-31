@@ -53,7 +53,14 @@ class ConfigController extends ApiController
                 'api_version' => 'v1',
             ],
             'languages' => $languages,
-            'modes' => ['standard', 'formal', 'informal', 'professional', 'casual'],
+            'modes' => [
+                'standard',
+                'natural_conversation',
+                'slang_internet',
+                'professional',
+                'academic',
+                'social_media',
+            ],
             'features' => $this->settings->features(),
             'capabilities' => $this->settings->capabilities(),
             'quotas' => [

@@ -18,6 +18,7 @@ use App\Http\Controllers\Api\V1\FavoriteController;
 use App\Http\Controllers\Api\V1\FeedbackController;
 use App\Http\Controllers\Api\V1\FileController;
 use App\Http\Controllers\Api\V1\ImageController;
+use App\Http\Controllers\Api\V1\LanguageUnderstandingController;
 use App\Http\Controllers\Api\V1\SettingsController;
 use App\Http\Controllers\Api\V1\TranslationController;
 use App\Http\Controllers\Api\V1\VoiceController;
@@ -69,6 +70,19 @@ Route::post('images/translate', [ImageController::class, 'translate'])
     ->middleware(['feature:image_translation', 'quota:image_translation', 'throttle:image']);
 
 Route::post('feedback', [FeedbackController::class, 'store'])->middleware('throttle:feedback');
+Route::post('language/explain', [LanguageUnderstandingController::class, 'explain'])
+    ->middleware('throttle:detect');
+
+// AI assistant (available with or without an account)
+Route::middleware('feature:ai_assistant')->prefix('assistant')->group(function () {
+    Route::get('conversations', [AssistantController::class, 'index']);
+    Route::post('conversations', [AssistantController::class, 'store']);
+    Route::get('conversations/{conversation}', [AssistantController::class, 'show']);
+    Route::patch('conversations/{conversation}', [AssistantController::class, 'update']);
+    Route::delete('conversations/{conversation}', [AssistantController::class, 'destroy']);
+    Route::post('conversations/{conversation}/messages', [AssistantController::class, 'sendMessage'])
+        ->middleware(['quota:assistant', 'throttle:assistant']);
+});
 
 /*
 |--------------------------------------------------------------------------
@@ -126,17 +140,6 @@ Route::middleware(['auth:sanctum', 'account.active'])->group(function () {
         Route::delete('documents/{documentTranslation}', [DocumentController::class, 'destroy']);
         Route::post('documents/{documentTranslation}/retry', [DocumentController::class, 'retry'])
             ->middleware(['quota:document_translation', 'throttle:documents']);
-    });
-
-    // AI assistant
-    Route::middleware('feature:ai_assistant')->prefix('assistant')->group(function () {
-        Route::get('conversations', [AssistantController::class, 'index']);
-        Route::post('conversations', [AssistantController::class, 'store']);
-        Route::get('conversations/{conversation}', [AssistantController::class, 'show']);
-        Route::patch('conversations/{conversation}', [AssistantController::class, 'update']);
-        Route::delete('conversations/{conversation}', [AssistantController::class, 'destroy']);
-        Route::post('conversations/{conversation}/messages', [AssistantController::class, 'sendMessage'])
-            ->middleware(['quota:assistant', 'throttle:assistant']);
     });
 
     // Dashboard, settings, feedback history

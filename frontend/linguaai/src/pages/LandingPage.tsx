@@ -11,7 +11,6 @@ import {
   Star,
   History,
 } from 'lucide-react'
-import { useAuth } from '../context/AuthContext'
 import { useConfig } from '../context/ConfigContext'
 import { Alert } from '../components/ui'
 
@@ -62,7 +61,6 @@ const FEATURES = [
 
 export default function LandingPage() {
   const { config } = useConfig()
-  const { user } = useAuth()
 
   const languages = config?.languages ?? []
   const popular = languages.filter((language) => language.is_popular).slice(0, 14)

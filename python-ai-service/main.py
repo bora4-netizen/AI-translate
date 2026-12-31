@@ -320,7 +320,10 @@ class TranslationRequest(BaseModel):
     text: str = Field(..., min_length=1, max_length=10000)
     source_language: str = Field(..., min_length=2, max_length=16, pattern=r"^(auto|detect|[A-Za-z]{2,3}([_-][A-Za-z]{2,4})?)$")
     target_language: str = Field(..., min_length=2, max_length=16, pattern=r"^[A-Za-z]{2,3}([_-][A-Za-z]{2,4})?$")
-    mode: str = Field("standard", pattern="^(standard|formal|informal|professional|casual)$")
+    mode: str = Field(
+        "standard",
+        pattern="^(standard|natural_conversation|slang_internet|professional|academic|social_media)$",
+    )
     alternatives: bool = False
     grammar_correction: bool = False
     explain_words: bool = False
@@ -357,6 +360,10 @@ class DetectionRequest(BaseModel):
 
 class ExplainRequest(BaseModel):
     text: str = Field(..., min_length=1, max_length=5000)
+    source_language: str = "auto"
+    target_language: str = "km"
+    context: str = Field("", max_length=300)
+    mode: str = "natural_conversation"
 
 
 class AssistantRequest(BaseModel):
@@ -567,6 +574,7 @@ def _enrich_advanced(text: str, translation: str, req: TranslationRequest) -> di
         "grammar_notes": [],
         "word_explanations": [],
         "corrected_source_text": None,
+        "translated_text": translation,
         "input_tokens": 0,
         "output_tokens": 0,
     }
@@ -577,10 +585,22 @@ def _enrich_advanced(text: str, translation: str, req: TranslationRequest) -> di
     if req.explain_words:
         out["word_explanations"] = _heuristic_explanations(text, translation)[:10]
 
+    style_names = {
+        "standard": "clear and natural",
+        "natural_conversation": "natural everyday conversation",
+        "slang_internet": "internet slang and informal social language",
+        "professional": "professional and respectful workplace language",
+        "academic": "formal academic language",
+        "social_media": "short, engaging social media language",
+    }
+    style_instruction = style_names.get(req.mode, "clear and natural")
     prompt = (
         "You are a friendly language teacher. Explain words clearly and simply so anyone can understand. "
         "If the text contains slang, idioms, or casual words, explain the real meaning in plain language. "
+        f"Rewrite the translation in a {style_instruction} style. "
+        f"Context: {req.context or 'No extra context provided. If context is insufficient, state ambiguity instead of inventing meaning.'}\n"
         "Return ONLY a JSON object with keys: "
+        "translated_text (the style-adapted translation), "
         "alternatives (max 2 objects with text and nuance), "
         "grammar_notes (max 3 objects with issue and explanation), "
         "word_explanations (max 8 objects with term, meaning, part_of_speech). "
@@ -602,6 +622,9 @@ def _enrich_advanced(text: str, translation: str, req: TranslationRequest) -> di
         start, end = content.find("{"), content.rfind("}")
         if start >= 0 and end > start:
             data = json.loads(content[start:end + 1])
+            adapted = data.get("translated_text")
+            if isinstance(adapted, str) and adapted.strip():
+                out["translated_text"] = adapted.strip()
             for key in ("alternatives", "grammar_notes", "word_explanations"):
                 value = data.get(key)
                 if isinstance(value, list):
@@ -892,7 +915,7 @@ async def translate(request: TranslationRequest):
 
     return {
         "success": True,
-        "translation": translation,
+        "translation": (enrich.get("translated_text") or translation),
         "detected_source_language": canonical_code(detected),
         "source_language": request.source_language,
         "target_language": request.target_language,
@@ -956,19 +979,81 @@ async def explain_word(
     value = payload.text if payload is not None else text
     if not value or not value.strip():
         raise HTTPException(status_code=422, detail="Provide text in the JSON body or as a query parameter.")
-    words = value.split()
+    target = payload.target_language if payload is not None else "km"
+    source = payload.source_language if payload is not None else "auto"
+    context = payload.context if payload is not None else ""
+    mode = payload.mode if payload is not None else "natural_conversation"
+
+    clean = value.strip()
+    lower = clean.lower()
+    slang = {
+        "gonna": ("going to", "going to / about to", "នឹង/កំពុងត្រូវ", "Informal", ["I'm gonna call you later.", "This is gonna be fun."]),
+        "wanna": ("want to", "want to", "ចង់", "Informal", ["I wanna eat now.", "Do you wanna come?"]),
+        "gotta": ("have to / need to", "must do or need to do", "ត្រូវការ/ត្រូវ", "Informal", ["I gotta go.", "We gotta finish this today."]),
+        "dunno": ("do not know", "I do not know", "មិនដឹង", "Slang", ["I dunno.", "She dunno where it is."]),
+        "idk": ("I do not know", "I do not know", "មិនដឹង", "Slang", ["IDK what to do.", "IDK if he is coming."]),
+        "bruh": ("bro / expression of disbelief", "a casual way to address a friend or react", "មិត្ត/អូ!", "Slang", ["Bruh, that was close.", "Bruh, are you serious?"]),
+        "bet": ("okay / agreed", "yes, for sure, or I agree", "យល់ព្រម/មិនអី", "Slang", ["Bet, see you at 5.", "Bet, I will do it."]),
+        "cap": ("a lie", "claiming that someone is not telling the truth", "កុហក", "Slang", ["That is cap.", "No cap, I saw it."]),
+        "no cap": ("no lie / for real", "the speaker is emphasizing honesty", "ពិតជាហ្នឹង/ពិតៗ", "Slang", ["No cap, it was amazing.", "I am telling the truth, no cap."]),
+        "lit": ("excellent / exciting", "very exciting or impressive", "អស្ចារ្យ/សប្បាយ", "Slang", ["The party was lit.", "That concert was lit."]),
+        "ghost": ("ignore / end contact", "stop responding or cut off communication", "មិនឆ្លើយតប/ចាកចេញ", "Slang", ["He ghosted me after the date.", "Do not ghost your friends."]),
+        "rizz": ("charisma / flirting skill", "skill or confidence at attracting someone", "ចំណាប់អារម្មណ៍/ទំនាក់ទំនង", "Slang", ["He has a lot of rizz.", "That was smooth rizz."]),
+    }
+    main_meaning = slang.get(lower)
+    if main_meaning:
+        english, easy, khmer, formality, examples = main_meaning
+        main_meaning = english
+        easy = easy
+        khmer_meaning = khmer
+        formality_level = formality
+        similar = []
+        opposites = []
+    else:
+        easy = "The meaning could not be confirmed."
+        main_meaning = "Meaning not confirmed"
+        khmer_meaning = "មិនអាចបញ្ជាក់អត្ថន័យបានទេ"
+        formality_level = "Neutral"
+        similar = []
+        opposites = []
+        examples = []
+
+    translated = ""
+    try:
+        src_code = None if source in ("auto", "detect") else resolve_lang_code(source)
+        tgt_code = resolve_lang_code(target)
+        if src_code is not None and tgt_code is not None:
+            translated = await asyncio.to_thread(_nllb_generate, clean, src_code, tgt_code)
+    except Exception as exc:
+        logger.debug("Word explanation direct translation unavailable: %s", exc)
+
+    ambiguous = main_meaning == "Meaning not confirmed"
+    likely_meaning = None
+    if not context.strip():
+        if ambiguous or lower in {"bank", "set", "run", "bark", "rock", "charge"}:
+            ambiguous = True
+            likely_meaning = "The context is insufficient; the most likely meaning cannot be confirmed."
+    elif not ambiguous:
+        likely_meaning = f"Most likely in this context: {main_meaning}"
+
     return {
-        "text": value,
-        "word_count": len(words),
-        "explanations": [
-            {
-                "word": w,
-                "length": len(w),
-                "clean": w.strip(".,!?;:\"'()[]{}"),
-                "char_type": "unicode" if any(ord(c) > 127 for c in w) else "ascii",
-            }
-            for w in words[:20]
-        ],
+        "success": True,
+        "text": clean,
+        "original": clean,
+        "main_meaning": main_meaning,
+        "easy_english": easy,
+        "khmer_explanation": khmer_meaning,
+        "translation": translated or main_meaning,
+        "examples": examples,
+        "similar_words": similar,
+        "opposites": opposites,
+        "pronunciation": "Pronunciation audio is not available.",
+        "formality": formality_level,
+        "common_situations": [context] if context else ([mode.replace("_", " ")] if main_meaning != "Meaning not confirmed" else []),
+        "ambiguous": ambiguous,
+        "likely_meaning": likely_meaning,
+        "provider": "local",
+        "model": ASSISTANT_MODEL,
     }
 
 
