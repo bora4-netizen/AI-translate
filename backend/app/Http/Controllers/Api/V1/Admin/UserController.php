@@ -29,9 +29,9 @@ class UserController extends ApiController
         $query = User::query()->with('settings')->withCount(['translations', 'usageLogs'])->orderByDesc('id');
 
         if ($search = trim((string) $request->query('search', ''))) {
-            $like = '%'.addcslashes($search, '%_\\').'%';
-            $query->where(function ($q) use ($like) {
-                $q->where('name', 'like', $like)->orWhere('email', 'like', $like);
+            $query->where(function ($q) use ($search) {
+                $this->whereLike($q, 'name', $search);
+                $this->whereLike($q, 'email', $search, 'or');
             });
         }
 

@@ -58,6 +58,18 @@ abstract class ApiController extends Controller
         return max(1, min($max, (int) $request->query('per_page', $default)));
     }
 
+    protected function likePattern(string $search): string
+    {
+        $escaped = str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $search);
+
+        return '%'.$escaped.'%';
+    }
+
+    protected function whereLike($query, string $column, string $search, string $boolean = 'and'): void
+    {
+        $query->whereRaw($column." LIKE ? ESCAPE '!'", [$this->likePattern($search)], $boolean);
+    }
+
     protected function clientIp(Request $request): string
     {
         return (string) $request->ip();

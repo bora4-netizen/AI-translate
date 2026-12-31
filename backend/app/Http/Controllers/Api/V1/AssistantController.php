@@ -28,10 +28,9 @@ class AssistantController extends ApiController
             ->orderByDesc('id');
 
         if ($search = trim((string) $request->query('q', ''))) {
-            $like = '%'.addcslashes($search, '%_\\').'%';
-            $query->where(function ($q) use ($like) {
-                $q->where('title', 'like', $like)
-                    ->orWhereHas('messages', fn ($m) => $m->where('content', 'like', $like));
+            $query->where(function ($q) use ($search) {
+                $this->whereLike($q, 'title', $search);
+                $q->orWhereHas('messages', fn ($m) => $this->whereLike($m, 'content', $search));
             });
         }
 

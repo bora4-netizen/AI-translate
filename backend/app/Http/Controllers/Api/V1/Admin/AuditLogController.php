@@ -15,7 +15,7 @@ class AuditLogController extends ApiController
         $query = AuditLog::query()->with('user')->orderByDesc('id');
 
         if ($action = trim((string) $request->query('action', ''))) {
-            $query->where('action', 'like', '%'.addcslashes($action, '%_\\').'%');
+            $this->whereLike($query, 'action', $action);
         }
 
         if ($userId = $request->query('user_id')) {

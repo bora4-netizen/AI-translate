@@ -27,11 +27,10 @@ class FeedbackController extends ApiController
         }
 
         if ($search = trim((string) $request->query('search', ''))) {
-            $like = '%'.addcslashes($search, '%_\\').'%';
-            $query->where(function ($q) use ($like) {
-                $q->where('subject', 'like', $like)
-                    ->orWhere('message', 'like', $like)
-                    ->orWhere('email', 'like', $like);
+            $query->where(function ($q) use ($search) {
+                $this->whereLike($q, 'subject', $search);
+                $this->whereLike($q, 'message', $search, 'or');
+                $this->whereLike($q, 'email', $search, 'or');
             });
         }
 

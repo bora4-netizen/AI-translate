@@ -82,10 +82,9 @@ class TranslationController extends ApiController
             ->orderByDesc('id');
 
         if ($search = trim((string) $request->query('q', ''))) {
-            $like = '%'.addcslashes($search, '%_\\').'%';
-            $query->where(function ($q) use ($like) {
-                $q->where('source_text', 'like', $like)
-                    ->orWhere('translated_text', 'like', $like);
+            $query->where(function ($q) use ($search) {
+                $this->whereLike($q, 'source_text', $search);
+                $this->whereLike($q, 'translated_text', $search, 'or');
             });
         }
 

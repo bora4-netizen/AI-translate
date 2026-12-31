@@ -51,12 +51,11 @@ class UsageController extends ApiController
         }
 
         if ($search = trim((string) $request->query('search', ''))) {
-            $like = '%'.addcslashes($search, '%_\\').'%';
-            $query->where(function ($q) use ($like) {
-                $q->where('model', 'like', $like)
-                    ->orWhere('provider', 'like', $like)
-                    ->orWhere('ip_address', 'like', $like)
-                    ->orWhere('feature', 'like', $like);
+            $query->where(function ($q) use ($search) {
+                $this->whereLike($q, 'model', $search);
+                $this->whereLike($q, 'provider', $search, 'or');
+                $this->whereLike($q, 'ip_address', $search, 'or');
+                $this->whereLike($q, 'feature', $search, 'or');
             });
         }
 
